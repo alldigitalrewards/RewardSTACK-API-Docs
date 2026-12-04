@@ -348,7 +348,7 @@ components:
           type: string
           format: email
           description: Participant's email address
-          example: "jhoughtelin@alldigitalrewards.com"
+          example: "participant@alldigitalrewards.com"
         unique_id:
           type: string
           description: Participant's unique identifier

@@ -1,6 +1,6 @@
 openapi: 3.1.1
 info:
-  version: '2.17.0'
+  version: '2.18.0'
   title: ADR RewardSTACK™ Platform
   description: |
     ADR RewardSTACK™ management API.
@@ -38,8 +38,9 @@ info:
     password before retrying.
 
     Logins from an address the API user lists as trusted have their own
-    allowance of 20 every 15 minutes and 200 every 24 hours, with no
-    per-address limit, and failures from other addresses cannot use it up.
+    allowance of 20 every 15 minutes and 200 every 24 hours. The per-IP
+    limit above does not apply, and failures from other addresses cannot
+    use it up.
     To list your servers' fixed public IP addresses, sign in to the admin
     site as the API user and open Account security, Trusted addresses.
 
