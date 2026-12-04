@@ -1,6 +1,6 @@
 openapi: 3.1.1
 info:
-  version: '2.17.0'
+  version: '2.18.0'
   title: ADR RewardSTACK™ Platform
   description: |
     ADR RewardSTACK™ management API.
@@ -25,9 +25,37 @@ info:
 
     ## Failed logins
 
-    After 5 failed logins, `POST /token` answers `423 Locked` instead of
-    checking the credentials. The lock ends 15 minutes after the last failed
-    login. Check the API user and password before retrying.
+    `POST /token` limits failed logins over rolling windows:
+
+    - Per API user: 5 every 15 minutes and 20 every 24 hours.
+    - Per calling IP address, across all API users: 5 every 15 minutes.
+
+    A login that is still being checked counts until it finishes; a
+    successful login is not counted, but it does not clear earlier failures.
+    Each failure stops counting once its window has passed. Over a limit,
+    `POST /token` answers `429` with a `Retry-After` header giving the
+    seconds to wait, without checking the credentials. Check the API user and
+    password before retrying.
+
+    Logins from an address the API user lists as trusted have their own
+    allowance of 20 every 15 minutes and 200 every 24 hours. The per-IP
+    limit above does not apply, and failures from other addresses cannot
+    use it up.
+    To list your servers' fixed public IP addresses, sign in to the admin
+    site as the API user and open Account security, Trusted addresses.
+
+    When sign-in is busy or briefly unavailable, `POST /token` answers `503`
+    with a `Retry-After` header. Wait that many seconds and try again.
+
+    ## Two-factor authentication
+
+    If the API user has two-factor authentication turned on, every
+    `POST /token` call must also send a current authenticator code, or one of
+    the user's recovery codes, in the `X-2FA-Code` header or as `code` in the
+    JSON body. Each code works once: the next call needs a newer code from
+    the authenticator. Without a valid code, `POST /token` answers `401`.
+    Calls with a code are counted separately from calls without one, so
+    failed logins without a code do not block them.
 
     ## Response compatibility
 
@@ -153,6 +181,17 @@ paths:
           schema:
             type: string
             maxLength: 255
+        - name: X-2FA-Code
+          in: header
+          required: false
+          description: >-
+            Required when the API user has two-factor authentication turned on:
+            a current authenticator code or one of the user's recovery codes.
+            Each code works once. May be sent as `code` in the JSON body
+            instead.
+          schema:
+            type: string
+            maxLength: 32
       requestBody:
         required: false
         description: >-
@@ -181,25 +220,54 @@ paths:
                   - "The hoursUntilExpiry parameter must be an integer."
                   - "The maximum token duration is 8760 hours (1 year)."
         '401':
-          description: Unauthorized Response
+          description: >-
+            Wrong API user or password, or a missing or wrong two-factor code
+            for a user with two-factor authentication turned on.
+          headers:
+            WWW-Authenticate:
+              description: Always `Basic realm="RewardSTACK"`.
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
-        '423':
+              example:
+                message: >-
+                  Unable to sign in. Check your credentials and, if enabled,
+                  your authenticator or recovery code.
+        '429':
           description: >-
-            Locked after 5 failed logins. The lock ends 15 minutes after the
-            last failed login.
+            Too many failed logins; see "Failed logins" above. The credentials
+            were not checked.
+          headers:
+            Retry-After:
+              description: Seconds to wait before trying again.
+              schema:
+                type: integer
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageErrorsResponse'
+                $ref: '#/components/schemas/MessageResponse'
               example:
-                message: Locked
-                errors:
-                  - The resource that is being accessed is locked
+                message: >-
+                  Too many attempts. Wait before trying again, or use your
+                  second factor if enabled.
         '500':
           $ref: '#/components/responses/InternalError'
+        '503':
+          description: Sign-in is busy or briefly unavailable.
+          headers:
+            Retry-After:
+              description: Seconds to wait before trying again.
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Sign-in is temporarily unavailable. Please try again shortly.
         default:
           description: Unknown exception
   /api/organization:
@@ -4919,6 +4987,12 @@ components:
           type: string
           description: Optional name for the token.
           maxLength: 255
+        code:
+          type: string
+          description: >-
+            The two-factor code, in place of the `X-2FA-Code` header. JSON body
+            only, not a query parameter.
+          maxLength: 32
     JwtResponse:
       type: object
       properties:
@@ -4933,15 +5007,6 @@ components:
       properties:
         message:
           type: string
-    MessageErrorsResponse:
-      type: object
-      properties:
-        message:
-          type: string
-        errors:
-          type: array
-          items:
-            type: string
     InternalErrorResponse:
       type: object
       properties:
