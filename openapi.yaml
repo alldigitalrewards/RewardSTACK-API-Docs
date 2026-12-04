@@ -28,8 +28,7 @@ info:
     `POST /token` limits failed logins over rolling windows:
 
     - Per API user: 5 every 15 minutes and 20 every 24 hours.
-    - Per calling IP address (for IPv6, per /64), across all API users: 5
-      every 15 minutes.
+    - Per calling IP address, across all API users: 5 every 15 minutes.
 
     A login that is still being checked counts until it finishes; a
     successful login is not counted, but it does not clear earlier failures.
