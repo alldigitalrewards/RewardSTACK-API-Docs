@@ -1562,6 +1562,14 @@ paths:
                 message: Invalid participant ID
         '401':
           $ref: '#/components/responses/Forbidden'
+        '403':
+          description: Only Super Admin and Organization Admin logins can erase a participant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: Forbidden
         '404':
           description: >-
             Participant not found. No response body when the program itself
