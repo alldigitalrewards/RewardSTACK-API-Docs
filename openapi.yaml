@@ -1693,6 +1693,7 @@ paths:
         '400':
           description: >-
             Validation error. Common reasons include: product does not exist,
+            a product's quantity is not a whole number of at least 1,
             participant does not have enough points (and issue_points is not true),
             address verification failed, ranged product value exceeds valid range,
             product is out of inventory, shipping country/state combination is
